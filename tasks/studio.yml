@@ -222,7 +222,6 @@
       log: litellm
   loop_control:
     label: "{{ item.label }}"
-  become: true
 
 - name: Restart the router when the preset changed.
   command: launchctl kickstart -k system/local.studio.llama-router
