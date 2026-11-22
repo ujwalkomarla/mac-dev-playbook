@@ -20,20 +20,20 @@
   become: false
 
 - name: Read current Dock items.
-  command: dockutil --list
+  command: /opt/homebrew/bin/dockutil --list
   register: studio_dock_current
   changed_when: false
   check_mode: false
-  failed_when: false
   become: false
 
 - name: Update the Dock.
   shell: |
+    set -e
     {% for label in studio_dock_remove %}
-    dockutil --remove "{{ label }}" --no-restart || true
+    /opt/homebrew/bin/dockutil --remove "{{ label }}" --no-restart || true
     {% endfor %}
     {% for app in studio_dock_apps %}
-    dockutil --find "{{ app | basename | replace('.app', '') }}" >/dev/null 2>&1 || dockutil --add "{{ app }}" --no-restart
+    /opt/homebrew/bin/dockutil --find "{{ app | basename | replace('.app', '') }}" >/dev/null 2>&1 || /opt/homebrew/bin/dockutil --add "{{ app }}" --no-restart
     {% endfor %}
     killall Dock
   when: >-
