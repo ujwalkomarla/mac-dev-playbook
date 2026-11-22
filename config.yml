@@ -79,6 +79,8 @@ studio_dock_remove:
   - App Store
   - iPhone Mirroring
   - System Settings
+  - Terminal
+  - Activity Monitor
   - Downloads
 studio_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
 studio_home: "/Users/{{ studio_user }}"
