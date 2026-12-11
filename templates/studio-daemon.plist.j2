@@ -14,6 +14,10 @@
   <key>UserName</key>
   <string>{{ item.user }}</string>
 {% endif %}
+{% if item.workdir | default('') %}
+  <key>WorkingDirectory</key>
+  <string>{{ item.workdir }}</string>
+{% endif %}
 {% if item.env | default({}) %}
   <key>EnvironmentVariables</key>
   <dict>

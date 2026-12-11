@@ -111,12 +111,16 @@
     - "{{ studio_llm_dir }}"
     - "{{ studio_llm_dir }}/models"
     - "{{ studio_llm_dir }}/hf"
+    - "{{ studio_llm_dir }}/audio"
   become: true
 
 - name: Install uv tools (mlx-audio for Kokoro TTS and STT, litellm).
-  command: "/opt/homebrew/bin/uv tool install {{ item }}"
+  command: "/opt/homebrew/bin/uv tool install --python 3.12 {{ item }}"
   loop:
-    - "mlx-audio[server]"
+    - >-
+      mlx-audio[server]
+      --with misaki[en] --with espeakng-loader --with phonemizer-fork --with num2words
+      --with "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
     - "litellm[proxy]"
   register: studio_uv_tools
   changed_when: "'Installed' in studio_uv_tools.stdout"
@@ -210,7 +214,8 @@
         - 0.0.0.0
         - --port
         - "{{ studio_ports.mlx_audio }}"
-      env: { HOME: "{{ studio_home }}", HF_HOME: "{{ studio_llm_dir }}/hf" }
+      workdir: "{{ studio_llm_dir }}/audio"
+      env: { HOME: "{{ studio_home }}", HF_HOME: "{{ studio_llm_dir }}/hf", PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
       log: mlx-audio
     - label: local.studio.litellm
       user: "{{ studio_user }}"
