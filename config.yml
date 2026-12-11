@@ -32,6 +32,7 @@ homebrew_installed_packages:
   # Inference
   - llama.cpp
   - uv
+  - ffmpeg
   - hf
   # Ops
   - btop
