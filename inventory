@@ -1,2 +1,2 @@
 [all]
-192.168.8.128  ansible_user=ujwalkomarla
+192.168.8.51  ansible_user=ujwalkomarla
