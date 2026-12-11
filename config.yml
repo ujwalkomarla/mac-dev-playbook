@@ -104,17 +104,16 @@ studio_ports:
 
 # Models served by the `llama serve` router. Options are `llama serve`
 # flags without the leading dashes.
-studio_qwen_dir: "{{ studio_llm_dir }}/models/ggml-org/Qwen3.8-27B-GGUF"
+studio_qwen_dir: "{{ studio_llm_dir }}/models/ggml-org/Qwen4-35B-A3B-GGUF"
 studio_gemma_dir: "{{ studio_llm_dir }}/models/lmstudio-community/gemma-4-31B-it-GGUF"
 studio_router_models:
-  - name: "ggml-org/Qwen3.8-27B-GGUF:Q4_K_M"
-    model: "{{ studio_qwen_dir }}/Qwen3.8-27B-Q4_K_M.gguf"
+  - name: "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"
+    model: "{{ studio_qwen_dir }}/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
     options:
       ctx-size: 131072
-      mmproj: "{{ studio_qwen_dir }}/mmproj-Qwen3.8-27B-Q8_0.gguf"
-      spec-type: draft-dflash
-      spec-draft-model: "{{ studio_qwen_dir }}/dflash-Qwen3.8-27B-Q4_0.gguf"
-      spec-draft-n-max: 7
+      mmproj: "{{ studio_qwen_dir }}/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+      spec-type: draft-mtp
+      spec-draft-model: "{{ studio_qwen_dir }}/mtp-Qwen4-35B-A3B-Q4_0.gguf"
       ubatch-size: 2048
       tags: chat
   - name: "lmstudio-community/gemma-4-31B-it-GGUF:Q6_K"
