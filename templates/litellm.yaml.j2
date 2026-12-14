@@ -5,6 +5,10 @@ model_list:
       model: "openai/{{ m.name }}"
       api_base: http://127.0.0.1:{{ studio_ports.router }}/v1
       api_key: os.environ/ROUTER_API_KEY
+{% if m.cost is defined %}
+      input_cost_per_token: {{ "%.12f" | format(m.cost.input) }}
+      output_cost_per_token: {{ "%.12f" | format(m.cost.output) }}
+{% endif %}
 {% endfor %}
 
 general_settings:
