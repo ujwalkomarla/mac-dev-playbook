@@ -109,8 +109,8 @@ studio_qwen_dir: "{{ studio_llm_dir }}/models/ggml-org/Qwen4-35B-A3B-GGUF"
 studio_gemma_dir: "{{ studio_llm_dir }}/models/lmstudio-community/gemma-4-31B-it-GGUF"
 studio_router_models:
   - name: "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"
-    # Reference prices (OpenRouter qwen/qwen4-35b-a3b, USD per token) so LiteLLM shows what hosted inference would cost.
-    cost: { input: 0.000000024, output: 0.000000144 }
+    # Reference prices (USD per token; Alibaba and most OpenRouter hosts for qwen/qwen4-35b-a3b) so LiteLLM shows what hosted inference would cost.
+    cost: { input: 0.00000006, output: 0.00000036 }
     model: "{{ studio_qwen_dir }}/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
     options:
       ctx-size: 1048576
@@ -120,8 +120,8 @@ studio_router_models:
       ubatch-size: 2048
       tags: chat
   - name: "lmstudio-community/gemma-4-31B-it-GGUF:Q6_K"
-    # Reference prices (OpenRouter google/gemma-4-31b-it).
-    cost: { input: 0.0000002, output: 0.0000004 }
+    # Reference prices (typical OpenRouter hosts for google/gemma-4-31b-it: Bedrock, Crusoe, Friendli).
+    cost: { input: 0.00000014, output: 0.0000004 }
     model: "{{ studio_gemma_dir }}/gemma-4-31B-it-Q6_K.gguf"
     options:
       ctx-size: 131072
