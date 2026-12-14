@@ -121,7 +121,7 @@
       mlx-audio[server]
       --with misaki[en] --with espeakng-loader --with phonemizer-fork --with num2words
       --with "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
-    - "litellm[proxy]"
+    - "litellm[proxy] --with prisma"
   register: studio_uv_tools
   changed_when: "'Installed' in studio_uv_tools.stdout"
   become: false
@@ -154,6 +154,26 @@
   shell: "umask 077 && printf 'LITELLM_MASTER_KEY=sk-%s\\nROUTER_API_KEY=%s\\n' \"$(openssl rand -hex 24)\" \"$(cat {{ studio_llm_dir }}/router.keys)\" > {{ studio_llm_dir }}/litellm.env"
   args:
     creates: "{{ studio_llm_dir }}/litellm.env"
+  become: false
+
+- name: Point LiteLLM at the local Postgres.
+  lineinfile:
+    path: "{{ studio_llm_dir }}/litellm.env"
+    line: "DATABASE_URL=postgresql://{{ studio_user }}@127.0.0.1:5432/litellm"
+    regexp: "^DATABASE_URL="
+  become: false
+
+- name: Initialise the Postgres data directory.
+  command: "/opt/homebrew/opt/postgresql@17/bin/initdb -D {{ studio_llm_dir }}/postgres -U {{ studio_user }} --auth=trust -E UTF8 --locale=en_US.UTF-8"
+  args:
+    creates: "{{ studio_llm_dir }}/postgres/PG_VERSION"
+  become: false
+
+- name: Generate the Prisma client for LiteLLM.
+  shell: "cd {{ studio_home }}/.local/share/uv/tools/litellm/lib/python3.12/site-packages/litellm/proxy && prisma generate --schema schema.prisma"
+  environment:
+    PATH: "{{ studio_home }}/.local/share/uv/tools/litellm/bin:/opt/homebrew/bin:/usr/bin:/bin"
+  changed_when: false
   become: false
 
 - name: Resolve binaries for firewall allow rules.
@@ -217,16 +237,37 @@
       workdir: "{{ studio_llm_dir }}/audio"
       env: { HOME: "{{ studio_home }}", HF_HOME: "{{ studio_llm_dir }}/hf", PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
       log: mlx-audio
+    - label: local.studio.postgres
+      user: "{{ studio_user }}"
+      args:
+        - /opt/homebrew/opt/postgresql@17/bin/postgres
+        - -D
+        - "{{ studio_llm_dir }}/postgres"
+        - -c
+        - listen_addresses=127.0.0.1
+        - -c
+        - unix_socket_directories=/tmp
+      env: { HOME: "{{ studio_home }}", LC_ALL: en_US.UTF-8 }
+      log: postgres
     - label: local.studio.litellm
       user: "{{ studio_user }}"
       args:
         - /bin/sh
         - -c
         - "set -a; . {{ studio_llm_dir }}/litellm.env; exec {{ studio_home }}/.local/bin/litellm --config {{ studio_llm_dir }}/litellm.yaml --host 0.0.0.0 --port {{ studio_ports.litellm }}"
-      env: { HOME: "{{ studio_home }}" }
+      env: { HOME: "{{ studio_home }}", PATH: "{{ studio_home }}/.local/share/uv/tools/litellm/bin:/opt/homebrew/bin:/usr/bin:/bin" }
       log: litellm
   loop_control:
     label: "{{ item.label }}"
+
+- name: Create the LiteLLM database.
+  shell: "/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -d postgres -tc \"select 1 from pg_database where datname='litellm'\" | grep -q 1 || /opt/homebrew/opt/postgresql@17/bin/createdb -h 127.0.0.1 litellm"
+  register: studio_createdb
+  retries: 5
+  delay: 3
+  until: studio_createdb.rc == 0
+  changed_when: false
+  become: false
 
 - name: Restart the router when the preset changed.
   command: launchctl kickstart -k system/local.studio.llama-router

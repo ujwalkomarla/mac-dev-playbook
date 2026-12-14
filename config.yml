@@ -33,6 +33,7 @@ homebrew_installed_packages:
   - llama.cpp
   - uv
   - ffmpeg
+  - postgresql@17
   - hf
   # Ops
   - btop
@@ -110,7 +111,7 @@ studio_router_models:
   - name: "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"
     model: "{{ studio_qwen_dir }}/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
     options:
-      ctx-size: 131072
+      ctx-size: 1048576
       mmproj: "{{ studio_qwen_dir }}/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
       spec-type: draft-mtp
       spec-draft-model: "{{ studio_qwen_dir }}/mtp-Qwen4-35B-A3B-Q4_0.gguf"
