@@ -35,7 +35,6 @@ homebrew_installed_packages:
   - tldr
   - uv
   - nmap
-  - gettext
   - zsh-autosuggestions
   - zsh-syntax-highlighting
   - zsh-history-substring-search
