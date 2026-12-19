@@ -35,7 +35,6 @@ homebrew_installed_packages:
   - tldr
   - uv
   - nmap
-  - openssl
   - gettext
   - zsh-autosuggestions
   - zsh-syntax-highlighting
@@ -65,5 +64,7 @@ homebrew_cask_apps:
   - signal
   - steam
   - hermes-desktop
+  - visual-studio-code
+  - duckduckgo
 
 mas_installed_apps: []
