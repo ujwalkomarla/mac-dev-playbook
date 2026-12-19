@@ -46,6 +46,8 @@ homebrew_installed_packages:
   # Ops
   - btop
   - tmux
+  - tree
+  - tldr
   - restic
   - yq
   - mosh
@@ -56,7 +58,7 @@ homebrew_cask_apps:
   - iterm2
   - lm-studio
   - obsidian
-  - orbstack
+  - orbstack # Alternative to colima
   - rectangle
   - visual-studio-code
   - hermes-desktop
