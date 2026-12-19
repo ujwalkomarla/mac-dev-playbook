@@ -30,10 +30,8 @@ homebrew_installed_packages:
   - httpie
   - iperf
   - sqlite
-  - nmap
   - node
   - ssh-copy-id
-  - openssl
   - pv
   - wget
   - zsh-autosuggestions
@@ -49,7 +47,6 @@ homebrew_installed_packages:
   - btop
   - tmux
   - restic
-  - jq
   - yq
   - mosh
 
@@ -62,6 +59,7 @@ homebrew_cask_apps:
   - orbstack
   - rectangle
   - visual-studio-code
+  - hermes-desktop
 
 # Studio-specific settings and services (tasks/studio.yml).
 post_provision_tasks:
