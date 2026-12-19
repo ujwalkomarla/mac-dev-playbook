@@ -11,6 +11,14 @@ dotfiles_files:
   - .gitignore
   - .vimrc
 
+playbook_profile: studio
+
+# Lines written to ~/.zshrc.local (sourced last by the dotfiles .zshrc).
+zshrc_local_lines:
+  - export LLM_DIR=$HOME/LLM
+  - export HF_HOME=$LLM_DIR/hf
+  - alias ll-logs='tail -f /opt/homebrew/var/log/llama-router.log'
+
 homebrew_taps: []
 
 homebrew_installed_packages:
@@ -28,6 +36,8 @@ homebrew_installed_packages:
   - openssl
   - pv
   - wget
+  - zsh-autosuggestions
+  - zsh-syntax-highlighting
   - zsh-history-substring-search
   # Inference
   - llama.cpp

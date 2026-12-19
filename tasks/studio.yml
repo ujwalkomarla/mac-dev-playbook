@@ -274,3 +274,11 @@
   when: studio_router_preset.changed
   become: true
 
+
+- name: Install per-machine ~/.zshrc.local.
+  template:
+    src: zshrc_local.j2
+    dest: ~/.zshrc.local
+    mode: "0644"
+    validate: "zsh -n %s"
+  become: false
