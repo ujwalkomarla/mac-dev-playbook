@@ -119,6 +119,7 @@ Highlights: fast key repeat (2 / delay 15), press-and-hold off, tap to click, Fi
 Dock auto-hide + no recents + tile size 80, smart quotes/dashes/auto-correct off, expanded save/print panels,
 screenshots to `~/Downloads` as PNG without shadow, Stage Manager off.
 Hot corners: top-left and top-right off, bottom-left Mission Control (2), bottom-right App Windows (3).
+Caps Lock -> Control is done by `tasks/capslock.yml` (a `hidutil` LaunchAgent, all keyboards).
 Per-machine additions: `osx_defaults_extra` in a profile. Corner codes are listed at the top of the task file.
 
 Gotchas I hit: `AppleShowAllFiles` is stored as a *string*, `tilesize` as a *float*, trackpad `Clicking` as an *int*.
@@ -152,15 +153,54 @@ LaunchDaemons (`local.studio.*`), power/sleep settings, wired limit (112 GB of 1
 
 Cleanup done on the Studio: removed unused formulae and apps (`go node httpie gnupg jq nmap iperf pv btop mosh restic yq ssh-copy-id`, Llama menu-bar app, ansible uv tool). `hermes-desktop` was adopted into Homebrew with `brew install --cask --adopt`. Ansible runs from my laptop, not the Studio.
 
-## Work Mac first run (checklist)
+## Setting up a brand-new work Mac
 
-1. Create `~/.config/mac-dev-playbook/private.yml` from the example.
-2. Back up `~/.zshrc`.
-3. Install Secretive, create a Secure Enclave key, paste the **public** key into `secretive_public_key` (in `config/work.yml` or the private file).
-4. Register that public key on GitHub (auth and signing) and in `authorized_keys` on lab hosts. Test one host before retiring the YubiKey.
-5. `ansible-playbook main.yml --limit work-mac --check --diff`, then apply.
-6. `colima start` is run by the work-dev task. On personal, start Colima yourself (deliberate).
-7. Hand-installed work apps (VPN, IT-managed Office/Teams) are **not** in the playbook on purpose.
+**0. Before you start.** Copy `~/.config/mac-dev-playbook/private.yml` from the old Mac to somewhere private (it is not on GitHub).
+Let IT finish MDM (Jamf) enrollment first; it may install managed apps and revert some defaults.
+
+**1. Bootstrap**
+```bash
+xcode-select --install
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+brew install pipx git
+pipx install ansible-core && pipx ensurepath     # open a new terminal afterwards
+```
+
+**2. Get the playbook** (roles are gitignored, so install them on every fresh clone or worktree)
+```bash
+mkdir -p ~/Development/GitHub && cd ~/Development/GitHub
+git clone git@github.com:ujwalkomarla/mac-dev-playbook.git     # use https:// if no SSH key yet
+cd mac-dev-playbook && git checkout main
+ansible-galaxy install -r requirements.yml
+ansible-galaxy collection install -r requirements.yml
+```
+Skipping the role install gives: `role 'elliotweiser.osx-command-line-tools' was not found`.
+
+**3. Restore private values**
+```bash
+mkdir -p -m 700 ~/.config/mac-dev-playbook
+cp /path/to/backup/private.yml ~/.config/mac-dev-playbook/ && chmod 600 ~/.config/mac-dev-playbook/private.yml
+```
+If lost, rebuild from `config/private.example.yml`.
+
+**4. Dry run, then apply**
+```bash
+ansible-playbook main.yml --limit work-mac --check --diff
+ansible-playbook main.yml --limit work-mac
+```
+On a Mac with an existing `~/.zshrc`, back it up first (the dotfiles role replaces it with a symlink).
+The case-sensitive volume task may ask for a password. The work-dev task starts Colima.
+
+**5. Secure Enclave key (Secretive)**
+1. Open Secretive and create a Secure Enclave key (Touch ID required).
+2. Put the **public** key in `secretive_public_key` in the private file, then re-run the playbook (writes git signing config).
+3. Register it on GitHub (authentication + signing) and in `authorized_keys` on the lab hosts. Secretive keys can't be backed up, so every new Mac needs new registrations.
+4. Test one host (`ssh wrightsville`) before retiring the YubiKey.
+
+**6. Verify**
+`ssh -T git@github.com-extr`; `git commit -S` in a work repo; `colima status` and `docker run hello-world`; `tldr`, `tree` and the zsh plugins in a new shell; a second `--check` run reports no changes.
+
+**7. Stays manual:** VPN, IT-managed Office/Teams, `~/.zshrc.secrets` (hand-made, `chmod 600`), per-repo devcontainers (not written yet).
 
 ## History / how we got here
 

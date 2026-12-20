@@ -49,6 +49,10 @@
       when: configure_osx_defaults
       tags: ['osx-defaults']
 
+    - import_tasks: tasks/capslock.yml
+      when: configure_osx_defaults
+      tags: ['osx-defaults', 'capslock']
+
     - import_tasks: tasks/zshrc-local.yml
       tags: ['zshrc-local']
 

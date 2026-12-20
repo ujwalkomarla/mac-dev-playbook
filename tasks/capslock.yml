@@ -1,0 +1,32 @@
+---
+# Caps Lock -> Control on every keyboard, via a LaunchAgent running hidutil at login.
+# 0x700000039 = Caps Lock, 0x7000000E0 = Left Control.
+- name: Install the Caps Lock -> Control LaunchAgent.
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/Library/LaunchAgents/local.capslock-control.plist"
+    mode: "0644"
+    content: |
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>Label</key><string>local.capslock-control</string>
+        <key>ProgramArguments</key>
+        <array>
+          <string>/usr/bin/hidutil</string>
+          <string>property</string>
+          <string>--set</string>
+          <string>{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x7000000E0}]}</string>
+        </array>
+        <key>RunAtLoad</key><true/>
+      </dict>
+      </plist>
+  become: false
+  register: capslock_agent
+
+- name: Apply the mapping now.
+  ansible.builtin.command: >-
+    /usr/bin/hidutil property --set
+    '{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x7000000E0}]}'
+  when: capslock_agent is changed
+  become: false
