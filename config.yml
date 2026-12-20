@@ -97,6 +97,9 @@ studio_pmset:
   womp: 1
   powernap: 0
 
+# Set true (or pass -e studio_rotate_keys=true) to regenerate router.keys and litellm.env and restart the services.
+studio_rotate_keys: false
+
 studio_ports:
   router: 9931
   mlx_audio: 8001
