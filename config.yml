@@ -8,7 +8,6 @@ configure_personal: true
 
 dotfiles_repo: git@github.com:ujwalkomarla/dotfiles.git
 dotfiles_repo_accept_hostkey: true
-dotfiles_repo_local_destination: ~/Downloads/gitRepos/dotfiles
 dotfiles_repo_version: master
 dotfiles_files:
   - .zshrc
