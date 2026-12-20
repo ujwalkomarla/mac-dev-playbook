@@ -1,18 +1,4 @@
 ---
-- name: Apply Finder and screenshot preferences.
-  community.general.osx_defaults:
-    domain: "{{ item.domain }}"
-    key: "{{ item.key }}"
-    type: "{{ item.type }}"
-    value: "{{ item.value }}"
-  loop:
-    - { domain: NSGlobalDomain, key: AppleShowAllExtensions, type: bool, value: true }
-    - { domain: com.apple.finder, key: ShowPathbar, type: bool, value: true }
-    - { domain: com.apple.finder, key: ShowStatusBar, type: bool, value: true }
-    - { domain: com.apple.finder, key: _FXShowPosixPathInTitle, type: bool, value: true }
-    - { domain: com.apple.screencapture, key: location, type: string, value: "{{ studio_home }}/Downloads" }
-  become: false
-
 - name: Install dockutil.
   community.general.homebrew:
     name: dockutil

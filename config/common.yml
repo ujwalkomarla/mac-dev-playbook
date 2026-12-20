@@ -35,7 +35,7 @@ homebrew_installed_packages_common:
   - tmux
   - tree
   - wget
-  - tldr
+  - tealdeer # provides the `tldr` command
   - uv
   - zsh-autosuggestions
   - zsh-syntax-highlighting
