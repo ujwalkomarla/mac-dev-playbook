@@ -22,7 +22,7 @@ homebrew_cask_apps_add:
   - realvnc-connect-viewer
   - secretive
   - claude-code
-  - orca
+  - stablyai/orca/orca
 
 configure_work_dev: true
 
