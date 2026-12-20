@@ -39,6 +39,10 @@
       when: configure_osx
       tags: ['osx']
 
+    - import_tasks: tasks/osx-defaults.yml
+      when: configure_osx_defaults | default(false)
+      tags: ['osx-defaults']
+
     - import_tasks: tasks/extra-packages.yml
       tags: ['extra-packages']
 
