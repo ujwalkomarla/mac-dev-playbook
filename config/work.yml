@@ -22,6 +22,7 @@ homebrew_cask_apps_add:
   - realvnc-connect-viewer
   - secretive
   - claude-code
+  - copilot-cli # GitHub Copilot CLI
   - stablyai/orca/orca
 
 configure_work_dev: true
