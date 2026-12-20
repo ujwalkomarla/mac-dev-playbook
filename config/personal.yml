@@ -23,5 +23,6 @@ homebrew_cask_apps_add:
   - signal
   - steam
   - duckduckgo
+  - tailscale-app
 
 
