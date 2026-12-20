@@ -25,14 +25,6 @@ homebrew_installed_packages:
   - bash-completion
   - git
   - gh
-  - go
-  - gpg
-  - httpie
-  - iperf
-  - sqlite
-  - node
-  - ssh-copy-id
-  - pv
   - wget
   - zsh-autosuggestions
   - zsh-syntax-highlighting
@@ -44,13 +36,9 @@ homebrew_installed_packages:
   - postgresql@17
   - hf
   # Ops
-  - btop
   - tmux
   - tree
   - tldr
-  - restic
-  - yq
-  - mosh
 
 homebrew_cask_apps:
   - duckduckgo
