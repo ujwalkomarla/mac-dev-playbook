@@ -1,0 +1,328 @@
+---
+- name: Apply Finder and screenshot preferences.
+  community.general.osx_defaults:
+    domain: "{{ item.domain }}"
+    key: "{{ item.key }}"
+    type: "{{ item.type }}"
+    value: "{{ item.value }}"
+  loop:
+    - { domain: NSGlobalDomain, key: AppleShowAllExtensions, type: bool, value: true }
+    - { domain: com.apple.finder, key: ShowPathbar, type: bool, value: true }
+    - { domain: com.apple.finder, key: ShowStatusBar, type: bool, value: true }
+    - { domain: com.apple.finder, key: _FXShowPosixPathInTitle, type: bool, value: true }
+    - { domain: com.apple.screencapture, key: location, type: string, value: "{{ studio_home }}/Downloads" }
+  become: false
+
+- name: Install dockutil.
+  community.general.homebrew:
+    name: dockutil
+    state: present
+  become: false
+
+- name: Read current Dock items.
+  command: /opt/homebrew/bin/dockutil --list
+  register: studio_dock_current
+  changed_when: false
+  check_mode: false
+  become: false
+
+- name: Update the Dock.
+  shell: |
+    set -e
+    {% for label in studio_dock_remove %}
+    /opt/homebrew/bin/dockutil --remove "{{ label }}" --no-restart || true
+    {% endfor %}
+    {% for app in studio_dock_apps %}
+    /opt/homebrew/bin/dockutil --find "{{ app | basename | replace('.app', '') }}" >/dev/null 2>&1 || /opt/homebrew/bin/dockutil --add "{{ app }}" --no-restart
+    {% endfor %}
+    killall Dock
+  when: >-
+    (studio_dock_remove | select('in', studio_dock_current.stdout_lines | map('regex_replace', '\t.*$', '') | list) | list | length > 0)
+    or (studio_dock_apps | map('basename') | map('replace', '.app', '') | difference(studio_dock_current.stdout_lines | map('regex_replace', '\t.*$', '') | list) | length > 0)
+  become: false
+
+- name: Disable automatic macOS update installs and restarts.
+  community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.SoftwareUpdate
+    key: AutomaticallyInstallMacOSUpdates
+    type: bool
+    value: false
+  # macOS protects this plist from SSH sessions on some versions; set it in System Settings if this fails.
+  ignore_errors: true
+  become: true
+
+- name: Read power settings.
+  command: pmset -g
+  register: studio_pmset_current
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Set power settings for an always-on server.
+  command: "pmset -a {{ item.key }} {{ item.value }}"
+  loop: "{{ studio_pmset | dict2items }}"
+  when: studio_pmset_current.stdout is not search('(?m)^\s*' ~ item.key ~ '\s+' ~ item.value ~ '\b')
+  become: true
+
+- name: Check Remote Login (SSH).
+  command: systemsetup -getremotelogin
+  register: studio_ssh
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Enable Remote Login (SSH).
+  command: systemsetup -setremotelogin on
+  when: "'On' not in studio_ssh.stdout"
+  become: true
+
+- name: Check Screen Sharing.
+  command: launchctl print system/com.apple.screensharing
+  register: studio_screensharing
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+
+- name: Enable Screen Sharing.
+  command: launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist
+  when: studio_screensharing.rc != 0
+  become: true
+
+- name: Check application firewall.
+  command: /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+  register: studio_firewall
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Enable application firewall.
+  command: /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+  when: "'enabled' not in studio_firewall.stdout"
+  become: true
+
+- name: Create LLM directories.
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ studio_user }}"
+    mode: "0755"
+  loop:
+    - "{{ studio_llm_dir }}"
+    - "{{ studio_llm_dir }}/models"
+    - "{{ studio_llm_dir }}/hf"
+    - "{{ studio_llm_dir }}/audio"
+  become: true
+
+- name: Install uv tools (mlx-audio for Kokoro TTS and STT, litellm).
+  command: "/opt/homebrew/bin/uv tool install --python 3.12 {{ item }}"
+  loop:
+    - >-
+      mlx-audio[server]
+      --with misaki[en] --with espeakng-loader --with phonemizer-fork --with num2words
+      --with "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+    - "litellm[proxy] --with prisma"
+  register: studio_uv_tools
+  changed_when: "'Installed' in studio_uv_tools.stdout"
+  become: false
+
+- name: Render the router model preset.
+  template:
+    src: llama-router.ini.j2
+    dest: "{{ studio_llm_dir }}/llama-router.ini"
+    owner: "{{ studio_user }}"
+    mode: "0644"
+  register: studio_router_preset
+  become: true
+
+- name: Render LiteLLM config (never overwritten once edited).
+  template:
+    src: litellm.yaml.j2
+    dest: "{{ studio_llm_dir }}/litellm.yaml"
+    owner: "{{ studio_user }}"
+    mode: "0644"
+    force: false
+  become: true
+
+# LiteLLM salt key: encrypts values stored in Postgres. Kept in its own file so rotation never changes it.
+# Existing installs: seeded from the current master key, because LiteLLM used that as the salt until now.
+- name: Create LiteLLM salt key (once; survives key rotation).
+  shell: |
+    umask 077
+    if [ -r {{ studio_llm_dir }}/litellm.env ] && grep -q '^LITELLM_MASTER_KEY=' {{ studio_llm_dir }}/litellm.env; then
+      grep '^LITELLM_MASTER_KEY=' {{ studio_llm_dir }}/litellm.env | head -1 | cut -d= -f2- > {{ studio_llm_dir }}/litellm.salt
+    else
+      printf 'sk-%s\n' "$(openssl rand -hex 24)" > {{ studio_llm_dir }}/litellm.salt
+    fi
+  args:
+    creates: "{{ studio_llm_dir }}/litellm.salt"
+  become: false
+
+# Key rotation (off by default). Run with: -e studio_rotate_keys=true
+# Deletes the router key and LiteLLM env (not the salt) so the tasks below regenerate them; daemons are restarted at the end.
+# Clients must be updated afterwards: cat ~/LLM/router.keys (router) and LITELLM_MASTER_KEY in ~/LLM/litellm.env.
+- name: Remove existing API keys (rotation requested).
+  file:
+    path: "{{ studio_llm_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - router.keys
+    - litellm.env
+  when: studio_rotate_keys | default(false) | bool
+  become: false
+
+- name: Generate router API key.
+  shell: "umask 077 && printf 'sk-%s\\n' \"$(openssl rand -hex 24)\" > {{ studio_llm_dir }}/router.keys"
+  args:
+    creates: "{{ studio_llm_dir }}/router.keys"
+  become: false
+
+- name: Generate LiteLLM environment (master key and router key).
+  shell: "umask 077 && printf 'LITELLM_MASTER_KEY=sk-%s\\nROUTER_API_KEY=%s\\n' \"$(openssl rand -hex 24)\" \"$(cat {{ studio_llm_dir }}/router.keys)\" > {{ studio_llm_dir }}/litellm.env"
+  args:
+    creates: "{{ studio_llm_dir }}/litellm.env"
+  become: false
+
+- name: Read LiteLLM salt key.
+  slurp:
+    src: "{{ studio_llm_dir }}/litellm.salt"
+  register: studio_litellm_salt
+  when: not ansible_check_mode
+  no_log: true
+  become: false
+
+- name: Put the salt key in the LiteLLM environment.
+  lineinfile:
+    path: "{{ studio_llm_dir }}/litellm.env"
+    line: "LITELLM_SALT_KEY={{ studio_litellm_salt.content | b64decode | trim }}"
+    regexp: "^LITELLM_SALT_KEY="
+  when: not ansible_check_mode
+  no_log: true
+  become: false
+
+- name: Point LiteLLM at the local Postgres.
+  lineinfile:
+    path: "{{ studio_llm_dir }}/litellm.env"
+    line: "DATABASE_URL=postgresql://{{ studio_user }}@127.0.0.1:5432/litellm"
+    regexp: "^DATABASE_URL="
+  become: false
+
+- name: Initialise the Postgres data directory.
+  command: "/opt/homebrew/opt/postgresql@17/bin/initdb -D {{ studio_llm_dir }}/postgres -U {{ studio_user }} --auth=trust -E UTF8 --locale=en_US.UTF-8"
+  args:
+    creates: "{{ studio_llm_dir }}/postgres/PG_VERSION"
+  become: false
+
+- name: Generate the Prisma client for LiteLLM.
+  shell: "cd {{ studio_home }}/.local/share/uv/tools/litellm/lib/python3.12/site-packages/litellm/proxy && prisma generate --schema schema.prisma"
+  environment:
+    PATH: "{{ studio_home }}/.local/share/uv/tools/litellm/bin:/opt/homebrew/bin:/usr/bin:/bin"
+  changed_when: false
+  become: false
+
+- name: Resolve binaries for firewall allow rules.
+  shell: "realpath {{ item }} 2>/dev/null || echo {{ item }}"
+  loop:
+    - /opt/homebrew/bin/llama
+    - /opt/homebrew/bin/llama-server
+    - "{{ studio_home }}/.local/share/uv/tools/mlx-audio/bin/python"
+    - "{{ studio_home }}/.local/share/uv/tools/litellm/bin/python"
+  register: studio_fw_apps
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: Allow service binaries through the firewall.
+  command: "/usr/libexec/ApplicationFirewall/socketfilterfw {{ item[0] }} {{ item[1].stdout }}"
+  loop: "{{ ['--add', '--unblockapp'] | product(studio_fw_apps.results) | list }}"
+  loop_control:
+    label: "{{ item[0] }} {{ item[1].stdout }}"
+  changed_when: false
+  become: true
+
+- name: Install and load LaunchDaemons.
+  include_tasks: studio-daemon.yml
+  loop:
+    - label: local.studio.iogpu-wired-limit
+      args: ["/usr/sbin/sysctl", "iogpu.wired_limit_mb={{ studio_wired_limit_mb }}"]
+      keep_alive: false
+    - label: local.studio.llama-router
+      user: "{{ studio_user }}"
+      args:
+        - /opt/homebrew/bin/llama
+        - serve
+        - --models-preset
+        - "{{ studio_llm_dir }}/llama-router.ini"
+        - --host
+        - 0.0.0.0
+        - --port
+        - "{{ studio_ports.router }}"
+        - --api-key-file
+        - "{{ studio_llm_dir }}/router.keys"
+        - --models-max
+        - "0"
+        - --models-memory-margin
+        - "1024"
+        - --fit-target
+        - "1024"
+        - --sleep-idle-seconds
+        - "300"
+        - --spec-default
+      env: { HOME: "{{ studio_home }}", HF_HOME: "{{ studio_llm_dir }}/hf" }
+      log: llama-router
+    - label: local.studio.mlx-audio
+      user: "{{ studio_user }}"
+      args:
+        - "{{ studio_home }}/.local/bin/mlx_audio.server"
+        - --host
+        - 0.0.0.0
+        - --port
+        - "{{ studio_ports.mlx_audio }}"
+      workdir: "{{ studio_llm_dir }}/audio"
+      env: { HOME: "{{ studio_home }}", HF_HOME: "{{ studio_llm_dir }}/hf", PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+      log: mlx-audio
+    - label: local.studio.postgres
+      user: "{{ studio_user }}"
+      args:
+        - /opt/homebrew/opt/postgresql@17/bin/postgres
+        - -D
+        - "{{ studio_llm_dir }}/postgres"
+        - -c
+        - listen_addresses=127.0.0.1
+        - -c
+        - unix_socket_directories=/tmp
+      env: { HOME: "{{ studio_home }}", LC_ALL: en_US.UTF-8 }
+      log: postgres
+    - label: local.studio.litellm
+      user: "{{ studio_user }}"
+      args:
+        - /bin/sh
+        - -c
+        - "set -a; . {{ studio_llm_dir }}/litellm.env; exec {{ studio_home }}/.local/bin/litellm --config {{ studio_llm_dir }}/litellm.yaml --host 0.0.0.0 --port {{ studio_ports.litellm }}"
+      env: { HOME: "{{ studio_home }}", PATH: "{{ studio_home }}/.local/share/uv/tools/litellm/bin:/opt/homebrew/bin:/usr/bin:/bin" }
+      log: litellm
+  loop_control:
+    label: "{{ item.label }}"
+
+- name: Create the LiteLLM database.
+  shell: "/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -d postgres -tc \"select 1 from pg_database where datname='litellm'\" | grep -q 1 || /opt/homebrew/opt/postgresql@17/bin/createdb -h 127.0.0.1 litellm"
+  register: studio_createdb
+  retries: 5
+  delay: 3
+  until: studio_createdb.rc == 0
+  changed_when: false
+  become: false
+
+- name: Restart the router when the preset changed.
+  command: launchctl kickstart -k system/local.studio.llama-router
+  when: studio_router_preset.changed
+  become: true
+
+
+- name: Restart router and LiteLLM to load rotated keys.
+  command: "launchctl kickstart -k system/{{ item }}"
+  loop:
+    - local.studio.llama-router
+    - local.studio.litellm
+  when: studio_rotate_keys | default(false) | bool
+  become: true

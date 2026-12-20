@@ -6,10 +6,16 @@
     - default.config.yml
 
   pre_tasks:
-    - name: Include playbook configuration.
-      include_vars: "{{ item }}"
-      with_fileglob:
-        - "{{ playbook_dir }}/config.yml"
+    - name: Refuse to run against more than one machine at a time.
+      assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - playbook_profile is defined
+        fail_msg: "Run with --limit <work-mac|personal-mac|studio>; each inventory host sets playbook_profile."
+      tags: ['always']
+
+    - name: Load shared and per-machine configuration.
+      include_tasks: tasks/load-config.yml
       tags: ['always']
 
   roles:
@@ -38,6 +44,21 @@
     - import_tasks: tasks/osx.yml
       when: configure_osx
       tags: ['osx']
+
+    - import_tasks: tasks/osx-defaults.yml
+      when: configure_osx_defaults
+      tags: ['osx-defaults']
+
+    - import_tasks: tasks/zshrc-local.yml
+      tags: ['zshrc-local']
+
+    - import_tasks: tasks/case-sensitive-volume.yml
+      when: configure_case_sensitive_volume
+      tags: ['case-sensitive-volume']
+
+    - import_tasks: tasks/work-dev.yml
+      when: configure_work_dev
+      tags: ['work-dev']
 
     - import_tasks: tasks/extra-packages.yml
       tags: ['extra-packages']

@@ -1,0 +1,107 @@
+---
+# MAC STUDIO (inference server).
+
+dotfiles_files_remove:
+  - .bashrc
+  - .bash_profile
+
+zshrc_local_lines_add:
+  - export LLM_DIR=$HOME/LLM
+  - export HF_HOME=$LLM_DIR/hf
+  - alias ll-logs='tail -f /opt/homebrew/var/log/llama-router.log'
+
+homebrew_installed_packages_add:
+  - llama.cpp
+  - ffmpeg
+  - postgresql@17
+  - hf
+
+homebrew_cask_apps_add:
+  - duckduckgo
+  - firefox
+  - lm-studio
+  - orbstack # Alternative to colima
+
+# Studio-specific settings and services (tasks/studio.yml).
+post_provision_tasks:
+  - "{{ playbook_dir }}/tasks/studio.yml"
+
+studio_dock_apps:
+  - /Applications/Firefox.app
+  - /Applications/DuckDuckGo.app
+  - /Applications/iTerm.app
+  - /Applications/Obsidian.app
+  - "/Applications/LM Studio.app"
+studio_dock_remove:
+  - Safari
+  - Messages
+  - Mail
+  - Maps
+  - Photos
+  - FaceTime
+  - Phone
+  - Calendar
+  - Contacts
+  - Reminders
+  - Notes
+  - TV
+  - Music
+  - Games
+  - App Store
+  - iPhone Mirroring
+  - System Settings
+  - Terminal
+  - Activity Monitor
+  - Downloads
+studio_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
+studio_home: "/Users/{{ studio_user }}"
+studio_llm_dir: "{{ studio_home }}/LLM"
+studio_log_dir: /opt/homebrew/var/log
+# 112GB of 128GB, leaving 16GB for macOS.
+studio_wired_limit_mb: 114688
+
+studio_pmset:
+  sleep: 0
+  disksleep: 0
+  autorestart: 1
+  womp: 1
+  powernap: 0
+
+# Set true (or pass -e studio_rotate_keys=true) to regenerate router.keys and litellm.env and restart the services.
+studio_rotate_keys: false
+
+studio_ports:
+  router: 9931
+  mlx_audio: 8001
+  litellm: 4000
+
+# Models served by the `llama serve` router. Options are `llama serve`
+# flags without the leading dashes.
+studio_qwen_dir: "{{ studio_llm_dir }}/models/ggml-org/Qwen4-35B-A3B-GGUF"
+studio_gemma_dir: "{{ studio_llm_dir }}/models/lmstudio-community/gemma-4-31B-it-GGUF"
+studio_router_models:
+  - name: "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"
+    # Reference prices (USD per token; Alibaba and most OpenRouter hosts for qwen/qwen4-35b-a3b) so LiteLLM shows what hosted inference would cost.
+    cost: { input: 0.00000006, output: 0.00000036 }
+    model: "{{ studio_qwen_dir }}/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+    options:
+      ctx-size: 1048576
+      mmproj: "{{ studio_qwen_dir }}/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+      spec-type: draft-mtp
+      spec-draft-model: "{{ studio_qwen_dir }}/mtp-Qwen4-35B-A3B-Q4_0.gguf"
+      ubatch-size: 2048
+      tags: chat
+  - name: "lmstudio-community/gemma-4-31B-it-GGUF:Q6_K"
+    # Reference prices (typical OpenRouter hosts for google/gemma-4-31b-it: Bedrock, Crusoe, Friendli).
+    cost: { input: 0.00000014, output: 0.0000004 }
+    model: "{{ studio_gemma_dir }}/gemma-4-31B-it-Q6_K.gguf"
+    options:
+      ctx-size: 131072
+      mmproj: "{{ studio_gemma_dir }}/mmproj-gemma-4-31B-it-BF16.gguf"
+      tags: chat
+  - name: "ggml-org/gemma-4-E4B-it-GGUF:Q8_0"
+    model: "{{ studio_llm_dir }}/models/ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf"
+    options:
+      ctx-size: 16384
+      mmproj: "{{ studio_llm_dir }}/models/ggml-org/gemma-4-E4B-it-GGUF/mmproj-gemma-4-E4B-it-Q8_0.gguf"
+      tags: voice

@@ -1,2 +1,6 @@
+# One host per Mac. playbook_profile selects config/<profile>.yml on top of config/common.yml.
+# Always run with --limit, e.g.:  ansible-playbook main.yml --limit work-mac
 [all]
-127.0.0.1  ansible_connection=local
+work-mac      ansible_connection=local playbook_profile=work
+personal-mac  ansible_connection=local playbook_profile=personal
+studio        ansible_host=192.168.8.51 ansible_user=ujwalkomarla playbook_profile=studio

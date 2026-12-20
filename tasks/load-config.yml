@@ -1,0 +1,28 @@
+---
+# Loads config/common.yml, then config/<playbook_profile>.yml, and merges the lists.
+# Order is preserved (zshrc lines depend on it). Machine files extend the shared lists with <name>_add and trim them with <name>_remove.
+- name: Load shared configuration.
+  include_vars: "{{ playbook_dir }}/config/common.yml"
+
+- name: "Load {{ playbook_profile }} configuration."
+  include_vars: "{{ playbook_dir }}/config/{{ playbook_profile }}.yml"
+
+- name: Merge shared and machine-specific lists.
+  set_fact:
+    homebrew_taps: "{{ ((homebrew_taps_common | default([])) + (homebrew_taps_add | default([]))) | reject('in', homebrew_taps_remove | default([])) | list }}"
+    homebrew_installed_packages: "{{ ((homebrew_installed_packages_common | default([])) + (homebrew_installed_packages_add | default([]))) | reject('in', homebrew_installed_packages_remove | default([])) | list }}"
+    homebrew_cask_apps: "{{ ((homebrew_cask_apps_common | default([])) + (homebrew_cask_apps_add | default([]))) | reject('in', homebrew_cask_apps_remove | default([])) | list }}"
+    dotfiles_files: "{{ ((dotfiles_files_common | default([])) + (dotfiles_files_add | default([]))) | reject('in', dotfiles_files_remove | default([])) | list }}"
+    zshrc_local_lines: "{{ ((zshrc_local_lines_common | default([])) + (zshrc_local_lines_add | default([]))) | reject('in', zshrc_local_lines_remove | default([])) | list }}"
+
+# Private values (work email, internal hostnames) live outside the repo.
+- name: Look for the private config file.
+  stat:
+    path: "{{ private_config_path | default(lookup('env', 'HOME') ~ '/.config/mac-dev-playbook/private.yml') }}"
+  register: private_config
+  delegate_to: localhost
+  become: false
+
+- name: Load private configuration.
+  include_vars: "{{ private_config.stat.path }}"
+  when: private_config.stat.exists

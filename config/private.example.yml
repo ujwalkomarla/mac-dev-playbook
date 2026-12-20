@@ -1,0 +1,13 @@
+---
+# Copy to ~/.config/mac-dev-playbook/private.yml (outside git) and fill in.
+# Loaded last by tasks/load-config.yml, so it overrides config/*.yml. Never commit the real file.
+# Override the location with: -e private_config_path=/path/to/private.yml
+
+# --- work Mac ---
+git_user_email: you@example.com
+work_domain: example.com
+work_ssh_hosts:          # short names; work_domain is appended
+  - host1
+  - host2
+secretive_public_key: "" # optional: ecdsa-sha2-nistp256 AAAA... user@work-mac
+case_sensitive_volume_name: SrcVolume   # name of the case-sensitive APFS volume

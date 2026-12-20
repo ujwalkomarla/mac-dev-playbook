@@ -1,0 +1,31 @@
+- name: Require the volume name from the private config
+  ansible.builtin.assert:
+    that: case_sensitive_volume_name | default('') | length > 0
+    fail_msg: Set case_sensitive_volume_name in ~/.config/mac-dev-playbook/private.yml (see config/private.example.yml).
+
+- name: Check whether the case-sensitive volume exists
+  ansible.builtin.command: diskutil info "{{ case_sensitive_volume_name }}"
+  register: cs_vol
+  changed_when: false
+  failed_when: false
+
+- name: Find the APFS container for the boot volume
+  ansible.builtin.shell: >
+    diskutil info / | awk '/Part of Whole/ {print $NF; exit}'
+  register: apfs_container
+  changed_when: false
+  when: cs_vol.rc != 0
+
+- name: Create case-sensitive APFS volume
+  ansible.builtin.command: >
+    diskutil apfs addVolume {{ apfs_container.stdout }}
+    "Case-sensitive APFS" "{{ case_sensitive_volume_name }}"
+  become: true
+  when: cs_vol.rc != 0
+
+- name: Symlink volume into home directory
+  ansible.builtin.file:
+    src: "/Volumes/{{ case_sensitive_volume_name }}"
+    dest: "~/{{ case_sensitive_volume_name }}"
+    state: link
+  when: case_sensitive_volume_symlink | default(true)

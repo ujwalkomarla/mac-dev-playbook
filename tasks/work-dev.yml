@@ -1,0 +1,53 @@
+---
+- name: Require private work settings.
+  assert:
+    that:
+      - git_user_email | default('') | length > 0
+      - work_domain | default('') | length > 0
+      - work_ssh_hosts | default([]) | length > 0
+    fail_msg: >-
+      Missing private work settings. Copy config/private.example.yml to
+      ~/.config/mac-dev-playbook/private.yml and fill it in.
+
+- name: Ensure ~/.ssh/config.d exists.
+  file:
+    path: ~/.ssh/config.d
+    state: directory
+    mode: "0700"
+
+- name: Install work SSH config (Secretive agent).
+  template:
+    src: ssh_work.conf.j2
+    dest: ~/.ssh/config.d/work.conf
+    mode: "0600"
+
+- name: Include config.d from ~/.ssh/config.
+  lineinfile:
+    path: ~/.ssh/config
+    line: "Include ~/.ssh/config.d/*.conf"
+    insertbefore: BOF
+    create: true
+    mode: "0600"
+
+- name: Configure git identity and SSH commit signing.
+  command: "git config --global {{ item.key }} '{{ item.value }}'"
+  loop:
+    - { key: user.name, value: "{{ git_user_name }}" }
+    - { key: user.email, value: "{{ git_user_email }}" }
+    - { key: gpg.format, value: ssh }
+    - { key: user.signingkey, value: "{{ secretive_public_key }}" }
+    - { key: commit.gpgsign, value: "true" }
+  when: secretive_public_key | length > 0
+  changed_when: false
+
+- name: Check Colima status.
+  command: colima status
+  register: colima_status
+  failed_when: false
+  changed_when: false
+
+- name: Start Colima.
+  command: >-
+    colima start --cpu {{ colima_cpu }} --memory {{ colima_memory }}
+    --disk {{ colima_disk }} --vm-type vz --mount-type virtiofs --ssh-agent
+  when: colima_status.rc != 0

@@ -1,0 +1,77 @@
+---
+# Shared macOS defaults. Identical on personal, work and mac-studio.
+# Per-machine additions: set osx_defaults_extra in config.yml (same item format).
+# Hot-corner codes: 1 disabled, 2 Mission Control, 3 App Windows, 4 Desktop,
+# 5 Screen Saver, 11 Launchpad, 12 Notification Center, 13 Lock Screen, 14 Quick Note.
+- name: Build the list of macOS defaults.
+  set_fact:
+    osx_defaults_all: "{{ osx_defaults_common + (osx_defaults_extra | default([])) }}"
+  vars:
+    osx_defaults_common:
+      # Keyboard
+      - { domain: NSGlobalDomain, key: KeyRepeat, type: int, value: 2 }
+      - { domain: NSGlobalDomain, key: InitialKeyRepeat, type: int, value: 15 }
+      - { domain: NSGlobalDomain, key: ApplePressAndHoldEnabled, type: bool, value: false }
+      # Trackpad: tap to click
+      - { domain: com.apple.AppleMultitouchTrackpad, key: Clicking, type: int, value: 1 }
+      - { domain: com.apple.driver.AppleBluetoothMultitouch.trackpad, key: Clicking, type: int, value: 1 }
+      - { domain: NSGlobalDomain, key: com.apple.mouse.tapBehavior, type: int, value: 1, host: currentHost }
+      # Finder
+      - { domain: NSGlobalDomain, key: AppleShowAllExtensions, type: bool, value: true }
+      - { domain: com.apple.finder, key: AppleShowAllFiles, type: string, value: "true" }
+      - { domain: com.apple.finder, key: ShowPathbar, type: bool, value: true }
+      - { domain: com.apple.finder, key: ShowStatusBar, type: bool, value: true }
+      - { domain: com.apple.finder, key: _FXShowPosixPathInTitle, type: bool, value: true }
+      - { domain: com.apple.finder, key: FXPreferredViewStyle, type: string, value: Nlsv }
+      - { domain: com.apple.finder, key: FXDefaultSearchScope, type: string, value: SCcf }
+      - { domain: com.apple.finder, key: _FXSortFoldersFirst, type: bool, value: true }
+      - { domain: com.apple.desktopservices, key: DSDontWriteNetworkStores, type: bool, value: true }
+      - { domain: com.apple.desktopservices, key: DSDontWriteUSBStores, type: bool, value: true }
+      # Dock
+      - { domain: com.apple.dock, key: autohide, type: bool, value: true }
+      - { domain: com.apple.dock, key: autohide-delay, type: float, value: 0.1 }
+      - { domain: com.apple.dock, key: show-recents, type: bool, value: false }
+      - { domain: com.apple.dock, key: tilesize, type: float, value: 80 }
+      # Hot corners (tl, tr off; bl Mission Control; br App Windows)
+      - { domain: com.apple.dock, key: wvous-tl-corner, type: int, value: 1 }
+      - { domain: com.apple.dock, key: wvous-tl-modifier, type: int, value: 0 }
+      - { domain: com.apple.dock, key: wvous-tr-corner, type: int, value: 1 }
+      - { domain: com.apple.dock, key: wvous-tr-modifier, type: int, value: 0 }
+      - { domain: com.apple.dock, key: wvous-bl-corner, type: int, value: 2 }
+      - { domain: com.apple.dock, key: wvous-bl-modifier, type: int, value: 0 }
+      - { domain: com.apple.dock, key: wvous-br-corner, type: int, value: 3 }
+      - { domain: com.apple.dock, key: wvous-br-modifier, type: int, value: 0 }
+      # Text substitutions (these break pasted commands)
+      - { domain: NSGlobalDomain, key: NSAutomaticSpellingCorrectionEnabled, type: bool, value: false }
+      - { domain: NSGlobalDomain, key: NSAutomaticQuoteSubstitutionEnabled, type: bool, value: false }
+      - { domain: NSGlobalDomain, key: NSAutomaticDashSubstitutionEnabled, type: bool, value: false }
+      - { domain: NSGlobalDomain, key: NSAutomaticPeriodSubstitutionEnabled, type: bool, value: false }
+      # Save and print panels expanded
+      - { domain: NSGlobalDomain, key: NSNavPanelExpandedStateForSaveMode, type: bool, value: true }
+      - { domain: NSGlobalDomain, key: NSNavPanelExpandedStateForSaveMode2, type: bool, value: true }
+      - { domain: NSGlobalDomain, key: PMPrintingExpandedStateForPrint, type: bool, value: true }
+      - { domain: NSGlobalDomain, key: PMPrintingExpandedStateForPrint2, type: bool, value: true }
+      # Screenshots
+      - { domain: com.apple.screencapture, key: location, type: string, value: "{{ ansible_env.HOME }}/Downloads" }
+      - { domain: com.apple.screencapture, key: type, type: string, value: png }
+      - { domain: com.apple.screencapture, key: disable-shadow, type: bool, value: true }
+      # Stage Manager off
+      - { domain: com.apple.WindowManager, key: GloballyEnabled, type: bool, value: false }
+
+- name: Apply macOS defaults.
+  community.general.osx_defaults:
+    domain: "{{ item.domain }}"
+    key: "{{ item.key }}"
+    type: "{{ item.type }}"
+    value: "{{ item.value }}"
+    host: "{{ item.host | default(omit) }}"
+  loop: "{{ osx_defaults_all }}"
+  register: osx_defaults_result
+  become: false
+
+- name: Restart Finder, Dock and SystemUIServer to pick up changes.
+  command: killall Finder Dock SystemUIServer
+  when: osx_defaults_result is changed
+  changed_when: true
+  failed_when: false
+  become: false

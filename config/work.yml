@@ -1,0 +1,42 @@
+---
+# WORK MAC. Toolchains live in per-repo dev containers (Colima), not on the host.
+
+configure_work_dev: true
+
+homebrew_taps_add:
+  - stablyai/orca # orca cask
+
+homebrew_installed_packages_add:
+  - colima
+  - docker
+  - docker-compose
+  - docker-buildx
+  - devcontainer
+  - block-goose-cli # goose (the AI agent; the 'goose' formula is a DB migration tool)
+  - opencode
+
+homebrew_cask_apps_add:
+  - scroll-reverser
+  - bruno
+  - wireshark
+  - realvnc-connect-viewer
+  - secretive
+  - claude-code
+  - orca
+
+configure_work_dev: true
+
+# Secretive (Secure Enclave) SSH key. Paste the PUBLIC key from the app once created.
+secretive_public_key: ""          # e.g. "ecdsa-sha2-nistp256 AAAA... user@work-mac"
+secretive_socket: "~/Library/Containers/com.maxgoedjen.Secretive.SecretiveAgent/Data/socket.ssh"
+git_user_name: Ujwal Komarla
+# git_user_email, work_domain and work_ssh_hosts come from the private file (see config/private.example.yml).
+
+colima_cpu: 4
+colima_memory: 8
+colima_disk: 60
+
+# Create a case-sensitive APFS volume (e.g. for source code).
+configure_case_sensitive_volume: true
+# Also symlink /Volumes/<name> to ~/<name>.
+case_sensitive_volume_symlink: true

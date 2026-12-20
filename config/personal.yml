@@ -1,0 +1,27 @@
+---
+# PERSONAL MAC (Colima containers, YubiKey/GPG).
+
+homebrew_installed_packages_add:
+  - nmap
+  - gnupg
+  - pass
+  - pass-otp
+  - pinentry-mac
+  - ykman
+  - yubikey-personalization
+  - zbar
+  - colima
+  - docker
+  - docker-compose
+  - docker-buildx
+  - devcontainer
+
+homebrew_cask_apps_add:
+  - scroll-reverser
+  - firefox
+  - vlc
+  - signal
+  - steam
+  - duckduckgo
+
+

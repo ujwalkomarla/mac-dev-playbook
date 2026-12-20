@@ -1,0 +1,21 @@
+# Managed by mac-dev-playbook (work branch). Keys live in the Secure Enclave via Secretive.
+# Short names (e.g. `ssh host1`) expand to {{ work_domain }}.
+# MaxDots 0 = only dotless names are canonicalized; github.com, IPs etc. are untouched.
+CanonicalizeHostname yes
+CanonicalDomains {{ work_domain }}
+CanonicalizeMaxDots 0
+CanonicalizeFallbackLocal yes
+
+Host github.com-extr github.com-emu
+  Hostname github.com
+  User git
+  IdentityAgent {{ secretive_socket }}
+  IdentitiesOnly yes
+
+{% for h in work_ssh_hosts %}
+Host {{ h }} {{ h }}.{{ work_domain }}
+  IdentityAgent {{ secretive_socket }}
+  ForwardAgent yes
+  IdentitiesOnly yes
+
+{% endfor %}
