@@ -92,6 +92,9 @@ studio_router_models:
       spec-draft-model: "{{ studio_qwen_dir }}/mtp-Qwen4-35B-A3B-Q4_0.gguf"
       ubatch-size: 2048
       tags: chat
+      # Always on: load at router start and never sleep/unload when idle.
+      load-on-startup: true
+      sleep-idle-seconds: -1
   - name: "lmstudio-community/gemma-4-31B-it-GGUF:Q6_K"
     # Reference prices (typical OpenRouter hosts for google/gemma-4-31b-it: Bedrock, Crusoe, Friendli).
     cost: { input: 0.00000014, output: 0.0000004 }
